@@ -7,6 +7,9 @@ import com.intec.immichfire.network.CreateApiKeyRequest
 import com.intec.immichfire.network.ImmichApi
 import com.intec.immichfire.network.LoginRequest
 import com.intec.immichfire.network.SearchMetadataRequest
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -187,8 +190,39 @@ class RetrofitImmichRepository(
         api.listLibraries().flatMap { it.importPaths }
     }
 
-    override suspend fun listFolderAssets(path: String): ApiResult<List<Asset>> = call { api ->
-        api.listFolderAssets(path).filter { it.type.equals("IMAGE", ignoreCase = true) }
+    override suspend fun listFolderAssets(path: String): ApiResult<List<Asset>> {
+        if (path == Constants.Folders.UPLOADED_PATH) return listUploadedAssets()
+        return call { api ->
+            api.listFolderAssets(path).filter { it.type.equals("IMAGE", ignoreCase = true) }
+        }
+    }
+
+    /**
+     * Fan out the merged "Uploaded" entry across every `upload/...` folder Immich reports,
+     * fetching in parallel and de-duplicating by asset id. Needed because Immich's folder
+     * view returns one leaf per date (`upload/library/<userId>/YYYY/MM/DD`), which would
+     * otherwise flood the source picker with date-folders instead of the one row the user
+     * expects. A total failure propagates the first error; partial failures still return
+     * whatever did come back so a single bad page can't blank the slideshow.
+     */
+    private suspend fun listUploadedAssets(): ApiResult<List<Asset>> {
+        val paths = when (val r = listFolderPaths()) {
+            is ApiResult.Success -> r.value.filter { Constants.Folders.isUploadPath(it) }
+            is ApiResult.Failure -> return ApiResult.Failure(r.error)
+        }
+        if (paths.isEmpty()) return ApiResult.Success(emptyList())
+        return coroutineScope {
+            val results = paths.map { p -> async { listFolderAssets(p) } }.awaitAll()
+            val successes = results.filterIsInstance<ApiResult.Success<List<Asset>>>()
+            if (successes.isEmpty()) {
+                val firstFailure = results.filterIsInstance<ApiResult.Failure>().first()
+                ApiResult.Failure(firstFailure.error)
+            } else {
+                ApiResult.Success(
+                    successes.flatMap { it.value }.distinctBy { it.id }
+                )
+            }
+        }
     }
 
     override suspend fun listAlbumAssets(

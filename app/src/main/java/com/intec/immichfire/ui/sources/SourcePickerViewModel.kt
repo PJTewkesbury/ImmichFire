@@ -3,6 +3,7 @@ package com.intec.immichfire.ui.sources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.intec.immichfire.core.Constants
 import com.intec.immichfire.data.ApiResult
 import com.intec.immichfire.data.ImmichError
 import com.intec.immichfire.data.ImmichRepository
@@ -67,9 +68,11 @@ class SourcePickerViewModel(private val repo: ImmichRepository) : ViewModel() {
             val importPaths = (librariesDef.await() as? ApiResult.Success)?.value.orEmpty()
 
             val folderPaths = (foldersResult as? ApiResult.Success)?.value.orEmpty()
-            val entries = folderPaths.map { p ->
-                FolderEntry(path = p, displayName = stripLibraryPrefix(p, importPaths))
-            }
+            val entries = mergeUploadFolders(
+                folderPaths.map { p ->
+                    FolderEntry(path = p, displayName = stripLibraryPrefix(p, importPaths))
+                }
+            )
 
             _state.update { prev ->
                 val albums = (albumsResult as? ApiResult.Success)?.value ?: prev.albums
@@ -117,6 +120,33 @@ class SourcePickerViewModel(private val repo: ImmichRepository) : ViewModel() {
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
             SourcePickerViewModel(repo) as T
     }
+}
+
+/**
+ * Collapse every `upload/...` folder into a single synthetic "Uploaded" entry so the
+ * picker shows one row instead of a tree of mobile-upload date leaves. The merged entry
+ * takes the position of the first upload folder it replaces, keeping library paths in
+ * their original order. If nothing in [entries] is an upload folder, returns it unchanged.
+ */
+internal fun mergeUploadFolders(entries: List<FolderEntry>): List<FolderEntry> {
+    var inserted = false
+    val out = ArrayList<FolderEntry>(entries.size)
+    for (e in entries) {
+        if (Constants.Folders.isUploadPath(e.path)) {
+            if (!inserted) {
+                out.add(
+                    FolderEntry(
+                        path = Constants.Folders.UPLOADED_PATH,
+                        displayName = Constants.Folders.UPLOADED_DISPLAY_NAME,
+                    )
+                )
+                inserted = true
+            }
+        } else {
+            out.add(e)
+        }
+    }
+    return out
 }
 
 /**

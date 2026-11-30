@@ -35,6 +35,31 @@ object Constants {
         const val MEMORY_CACHE_HEAP_FRACTION: Double = 0.15
     }
 
+    object Folders {
+        /**
+         * Sentinel path used in place of a real Immich folder path for the merged
+         * "Uploaded" entry. The repository's listFolderAssets fans this out to every
+         * `upload/...`-prefixed folder, so the picker and the slideshow can treat it
+         * like any other folder entry while the user sees one row instead of a tree
+         * of `upload/library/<userId>/YYYY/MM/DD` dates.
+         */
+        const val UPLOADED_PATH: String = "__immichfire_uploaded__"
+
+        /** Human-visible label for the merged upload entry. */
+        const val UPLOADED_DISPLAY_NAME: String = "Uploaded"
+
+        /**
+         * True for folder paths that live under Immich's internal upload directory —
+         * the mobile-app and web-upload tree, typically `upload/library/<userId>/...`.
+         * Treated case-insensitively and tolerant of a leading slash.
+         */
+        fun isUploadPath(path: String): Boolean {
+            val trimmed = path.trimStart('/')
+            return trimmed.equals("upload", ignoreCase = true) ||
+                trimmed.startsWith("upload/", ignoreCase = true)
+        }
+    }
+
     object Slideshow {
         /** The intervals offered in both the Settings chips and the slideshow overlay. */
         val INTERVAL_MS_CHOICES: List<Long> = listOf(3_000L, 5_000L, 10_000L, 30_000L, 60_000L, 300_000L)
