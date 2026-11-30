@@ -299,6 +299,17 @@ internal object SetupHtml {
               } catch(e) { s.textContent='Scan failed: '+e; s.className='err'; }
             }
             setMode('login');
+            // When the TV's QR encodes ?code=NNNNNN, prefill the pairing-code box so the
+            // scanner doesn't have to copy 6 digits off the screen. The URL the user sees
+            // on the TV deliberately has no ?code= on it (that would just be visual noise
+            // for someone typing it in).
+            (function(){
+              const p=new URLSearchParams(location.search).get('code');
+              if(p && /^\d{6}$/.test(p)){
+                const el=document.querySelector('input[name="code"]');
+                if(el) el.value=p;
+              }
+            })();
           </script>
         </body></html>
     """.trimIndent()

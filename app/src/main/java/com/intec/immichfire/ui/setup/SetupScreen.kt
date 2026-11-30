@@ -192,12 +192,16 @@ fun SetupScreen(
         }
     }
 
-    // QR encode on background dispatcher; pixels loop is big enough to jank the UI.
-    var qr by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(url) {
-        qr = withContext(Dispatchers.Default) { QrCode.encode(url) }
-    }
     val code = serverForUi?.pairingCode ?: "------"
+    // QR encode on background dispatcher; pixels loop is big enough to jank the UI.
+    // Append the pairing code as a query param so the phone's browser can prefill it —
+    // the visible URL text below stays clean (no ?code=) because users type that one in
+    // by hand, but the scanned URL should save them a step.
+    var qr by remember { mutableStateOf<ImageBitmap?>(null) }
+    val qrUrl = serverForUi?.let { "$url?code=${it.pairingCode}" }
+    LaunchedEffect(qrUrl) {
+        qr = qrUrl?.let { withContext(Dispatchers.Default) { QrCode.encode(it) } }
+    }
 
     Box(Modifier.fillMaxSize().background(ImmichColors.Background)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp)) {
