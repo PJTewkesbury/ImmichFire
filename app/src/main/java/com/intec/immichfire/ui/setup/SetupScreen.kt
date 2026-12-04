@@ -1,6 +1,7 @@
 package com.intec.immichfire.ui.setup
 
 import android.util.Log
+import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,10 +11,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -203,17 +208,30 @@ fun SetupScreen(
         qr = qrUrl?.let { withContext(Dispatchers.Default) { QrCode.encode(it) } }
     }
 
+    val config = LocalConfiguration.current
+    val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Portrait on a phone is far narrower than the TV layout assumed, so shrink the outer
+    // gutters and the QR to fit, and scroll vertically rather than clip.
+    val outerHorizontal = if (isLandscape) 56.dp else 20.dp
+    val outerVertical = if (isLandscape) 40.dp else 24.dp
+    val qrSize = if (isLandscape) 320.dp else 240.dp
+
     Box(Modifier.fillMaxSize().background(ImmichColors.Background)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = outerHorizontal, vertical = outerVertical),
+        ) {
             ImmichLogo()
-            Spacer(Modifier.height(32.dp))
-            Row(
-                Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(48.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                // QR card
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(if (isLandscape) 32.dp else 20.dp))
+
+            // QR card — centred in portrait, left in landscape.
+            val qrCard: @Composable () -> Unit = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = if (isLandscape) Modifier else Modifier.fillMaxWidth(),
+                ) {
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(16.dp))
@@ -226,30 +244,32 @@ fun SetupScreen(
                                 bitmap = bmp,
                                 contentDescription = "Pairing QR code for $url",
                                 modifier = Modifier
-                                    .size(320.dp)
+                                    .size(qrSize)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(Color.White),
                             )
-                        } ?: Box(Modifier.size(320.dp).background(Color.White))
+                        } ?: Box(Modifier.size(qrSize).background(Color.White))
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(url, color = ImmichColors.OnSurface, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                 }
+            }
 
-                // Instructions card
+            // Instructions card — a weighted column in landscape so it shares the row with
+            // the QR; a full-width card below the QR in portrait.
+            val instructionsCard: @Composable (Modifier) -> Unit = { mod ->
                 Box(
-                    Modifier
-                        .weight(1f)
+                    mod
                         .clip(RoundedCornerShape(14.dp))
                         .background(ImmichColors.Surface)
                         .border(1.dp, ImmichColors.PrimaryBorder, RoundedCornerShape(14.dp))
-                        .padding(28.dp),
+                        .padding(if (isLandscape) 28.dp else 20.dp),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(
                             "Set up ImmichFire",
                             color = ImmichColors.Primary,
-                            fontSize = 30.sp,
+                            fontSize = if (isLandscape) 30.sp else 24.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
@@ -257,7 +277,7 @@ fun SetupScreen(
                                 "Sign in with your Immich email and password (an API key will be " +
                                 "created for you), or paste an existing API key.",
                             color = ImmichColors.OnSurfaceSecondary,
-                            fontSize = 17.sp,
+                            fontSize = if (isLandscape) 17.sp else 15.sp,
                         )
                         Spacer(Modifier.height(8.dp))
 
@@ -278,7 +298,7 @@ fun SetupScreen(
                                 Text(
                                     code,
                                     color = ImmichColors.Primary,
-                                    fontSize = 56.sp,
+                                    fontSize = if (isLandscape) 56.sp else 44.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
@@ -289,6 +309,21 @@ fun SetupScreen(
                         }
                     }
                 }
+            }
+
+            if (isLandscape) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(48.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    qrCard()
+                    instructionsCard(Modifier.weight(1f))
+                }
+            } else {
+                qrCard()
+                Spacer(Modifier.height(20.dp))
+                instructionsCard(Modifier.fillMaxWidth())
             }
         }
     }

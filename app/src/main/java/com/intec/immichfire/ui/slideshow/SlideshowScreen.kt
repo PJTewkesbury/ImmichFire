@@ -29,11 +29,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -174,6 +179,61 @@ fun SlideshowScreen(
             .fillMaxSize()
             .background(Color.Black)
             .onSizeChanged { viewportSize = it; clampPan() }
+            // Touch input for phones. Fire TV remotes don't produce pointer events, so
+            // these never fire on TV and leave D-pad behaviour untouched.
+            // 1) Pinch: multi-touch scale enters zoom mode; pan during the pinch gesture
+            //    moves the viewport. Pinching back below ~1x exits zoom.
+            .pointerInput(Unit) {
+                detectTransformGestures(panZoomLock = false) { _, pan, zoom, _ ->
+                    if (zoom != 1f) {
+                        val newLevel = (zoomLevel * zoom).coerceIn(1f, Constants.Slideshow.ZOOM_MAX)
+                        zoomLevel = newLevel
+                        if (!zoomMode && newLevel > 1.02f) {
+                            zoomMode = true
+                            if (state.playing) vm.togglePlay()
+                        } else if (zoomMode && newLevel <= 1.02f) {
+                            exitZoom()
+                        }
+                    }
+                    if (zoomMode) {
+                        panX += pan.x
+                        panY += pan.y
+                        clampPan()
+                    }
+                }
+            }
+            // 2) Drag: while zoomed, single-finger drag pans. Otherwise, a horizontal swipe
+            //    crosses a 15%-width threshold to go to the previous/next photo.
+            .pointerInput(zoomMode) {
+                if (zoomMode) {
+                    detectDragGestures { _, drag ->
+                        panX += drag.x
+                        panY += drag.y
+                        clampPan()
+                    }
+                } else {
+                    var acc = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { acc = 0f },
+                        onDragEnd = {
+                            val threshold = size.width * 0.15f
+                            when {
+                                acc < -threshold -> vm.next(settings.loop)
+                                acc > threshold -> vm.prev(settings.loop)
+                            }
+                        },
+                        onHorizontalDrag = { _, dx -> acc += dx },
+                    )
+                }
+            }
+            // 3) Tap: single-tap toggles the controls overlay when not zoomed; double-tap
+            //    exits zoom mode (back to 1x, zero pan).
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { if (!zoomMode) showControls = !showControls },
+                    onDoubleTap = { if (zoomMode) exitZoom() },
+                )
+            }
             .focusRequester(focusRequester)
             .focusable()
             .onKeyEvent { e ->

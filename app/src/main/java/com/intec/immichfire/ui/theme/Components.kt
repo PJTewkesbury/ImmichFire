@@ -4,7 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,11 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -129,13 +124,9 @@ fun ImmichRowButton(
                 focused = it.isFocused
                 if (it.isFocused) coScope.launch { runCatching { bringIntoView.bringIntoView() } }
             }
-            .focusable()
+            // clickable gives both tap (phones) and DPAD_CENTER/Enter (FireTV remote) in one.
+            .clickable(onClick = onClick)
             .semantics { role = Role.Button; contentDescription = label }
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyUp && (it.key == Key.DirectionCenter || it.key == Key.Enter)) {
-                    onClick(); true
-                } else false
-            }
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -181,13 +172,8 @@ fun ImmichChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .background(bg)
             .border(1.dp, borderColor, RoundedCornerShape(20.dp))
             .onFocusChanged { focused = it.isFocused }
-            .focusable()
+            .clickable(onClick = onClick)
             .semantics { role = Role.Button; contentDescription = label }
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyUp && (it.key == Key.DirectionCenter || it.key == Key.Enter)) {
-                    onClick(); true
-                } else false
-            }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -217,13 +203,8 @@ fun ImmichToggle(on: Boolean, onToggle: () -> Unit) {
                 RoundedCornerShape(50),
             )
             .onFocusChanged { focused = it.isFocused }
-            .focusable()
-            .semantics { role = Role.Switch; contentDescription = if (on) "Enabled" else "Disabled" }
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyUp && (it.key == Key.DirectionCenter || it.key == Key.Enter)) {
-                    onToggle(); true
-                } else false
-            },
+            .clickable(onClick = onToggle)
+            .semantics { role = Role.Switch; contentDescription = if (on) "Enabled" else "Disabled" },
     ) {
         Box(
             Modifier

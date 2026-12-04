@@ -8,10 +8,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +49,7 @@ import com.intec.immichfire.data.SortOrder
 import com.intec.immichfire.data.Transition
 
 /** Full-width overlay at the bottom of the slideshow with speed / transition / sort / shuffle. */
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun Controls(
     settings: ImmichSettings,
@@ -59,6 +61,8 @@ internal fun Controls(
     onToggleShuffle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // FlowRow wraps to the next line when the viewport can't fit a row of chips (phone
+    // portrait, narrow TVs), so the overlay doesn't clip chips off-screen.
     Column(
         modifier
             .fillMaxWidth()
@@ -66,16 +70,15 @@ internal fun Controls(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
+        FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Speed:", color = Color(0xFFAAAAAA), fontSize = 14.sp)
-            Spacer(Modifier.width(8.dp))
+            LabelCell("Speed:")
             Constants.Slideshow.INTERVAL_MS_CHOICES
                 // The Settings screen shows every choice; the in-slideshow overlay keeps the
-                // short options only so the row doesn't wrap on narrower TVs.
+                // short options only so the row doesn't get unwieldy.
                 .filter { it <= 60_000L }
                 .forEachIndexed { i, ms ->
                     Chip(
@@ -87,8 +90,7 @@ internal fun Controls(
                     )
                 }
             Spacer(Modifier.width(24.dp))
-            Text("Transition:", color = Color(0xFFAAAAAA), fontSize = 14.sp)
-            Spacer(Modifier.width(8.dp))
+            LabelCell("Transition:")
             Transition.entries.forEach { t ->
                 Chip(
                     label = t.name,
@@ -98,13 +100,12 @@ internal fun Controls(
                 )
             }
         }
-        Row(
+        FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Order:", color = Color(0xFFAAAAAA), fontSize = 14.sp)
-            Spacer(Modifier.width(8.dp))
+            LabelCell("Order:")
             Chip(
                 label = "Newest first",
                 selected = settings.sortOrder == SortOrder.NewestFirst,
@@ -125,6 +126,15 @@ internal fun Controls(
                 onToggle = onToggleShuffle,
             )
         }
+    }
+}
+
+/** Label cell sized to align vertically with chips when FlowRow wraps. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun LabelCell(text: String) {
+    Box(Modifier.padding(horizontal = 4.dp, vertical = 10.dp)) {
+        Text(text, color = Color(0xFFAAAAAA), fontSize = 14.sp)
     }
 }
 
@@ -169,12 +179,7 @@ private fun Chip(
                 focused = it.isFocused
                 if (it.isFocused) onFocused()
             }
-            .focusable()
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyUp && (it.key == Key.DirectionCenter || it.key == Key.Enter)) {
-                    onClick(); true
-                } else false
-            }
+            .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) { Text(label, color = Color.White, fontSize = 13.sp) }
 }
@@ -205,12 +210,7 @@ private fun ToggleChip(
                 focused = it.isFocused
                 if (it.isFocused) onFocused()
             }
-            .focusable()
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyUp && (it.key == Key.DirectionCenter || it.key == Key.Enter)) {
-                    onToggle(); true
-                } else false
-            }
+            .clickable(onClick = onToggle)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         Text(

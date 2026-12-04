@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,13 +35,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -98,11 +96,15 @@ fun SourcePickerScreen(
         }
     }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(
         Modifier
             .fillMaxSize()
             .background(ImmichColors.Background)
-            .padding(horizontal = 36.dp, vertical = 20.dp),
+            .padding(
+                horizontal = if (isLandscape) 36.dp else 16.dp,
+                vertical = if (isLandscape) 20.dp else 16.dp,
+            ),
     ) {
         // Single outer LazyColumn virtualises the album/folder rows, so hundreds of albums
         // don't force every row to compose and measure before paint. Each ROW is its own
@@ -113,12 +115,17 @@ fun SourcePickerScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ImmichLogo()
                     Spacer(Modifier.width(16.dp))
+                    // Weighted + ellipsised so a long URL on a narrow phone cannot squash the
+                    // Settings pill down to a sliver (or push it off-screen entirely).
                     Text(
                         settings.serverUrl,
                         color = ImmichColors.OnSurfaceSecondary,
                         fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(1.dp).weight(1f))
+                    Spacer(Modifier.width(12.dp))
                     HeaderPill("Settings", onClick = onOpenSettings)
                 }
             }
@@ -211,12 +218,7 @@ private fun HeaderPill(label: String, onClick: () -> Unit) {
                 shape = RoundedCornerShape(20.dp),
             )
             .onFocusChanged { focused = it.isFocused }
-            .focusable()
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyUp && (it.key == Key.DirectionCenter || it.key == Key.Enter)) {
-                    onClick(); true
-                } else false
-            }
+            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         Text(

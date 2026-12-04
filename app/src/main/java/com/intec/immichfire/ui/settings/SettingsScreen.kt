@@ -3,10 +3,13 @@ package com.intec.immichfire.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.clickable
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,7 +57,7 @@ import com.intec.immichfire.ui.theme.ImmichColors
 import com.intec.immichfire.ui.theme.ImmichSectionCard
 import com.intec.immichfire.ui.theme.ImmichToggle
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -70,11 +74,15 @@ fun SettingsScreen(
     BackHandler { onBack() }
     LaunchedEffect(Unit) { runCatching { backFocus.requestFocus() } }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val outerHorizontal = if (isLandscape) 56.dp else 20.dp
+    val outerVertical = if (isLandscape) 40.dp else 24.dp
+
     Box(
         Modifier
             .fillMaxSize()
             .background(ImmichColors.Background)
-            .padding(horizontal = 56.dp, vertical = 40.dp)
+            .padding(horizontal = outerHorizontal, vertical = outerVertical)
             .onKeyEvent {
                 if (it.type == KeyEventType.KeyUp && (it.key == Key.Back || it.key == Key.Escape)) {
                     onBack(); true
@@ -119,7 +127,10 @@ fun SettingsScreen(
                 title = "Slideshow speed",
                 subtitle = "How long each photo stays on screen.",
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Constants.Slideshow.INTERVAL_MS_CHOICES.forEach { ms ->
                         val label = if (ms >= 60_000) "${ms / 60_000}m" else "${ms / 1000}s"
                         ImmichChip(label, settings.slideshowIntervalMs == ms) {
@@ -133,7 +144,10 @@ fun SettingsScreen(
                 title = "Transition",
                 subtitle = "Effect applied when moving between photos.",
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Transition.entries.forEach { t ->
                         ImmichChip(t.name, settings.transition == t) {
                             vm.update { it.copy(transition = t) }
@@ -146,7 +160,10 @@ fun SettingsScreen(
                 title = "Fit",
                 subtitle = "How each photo is scaled to the screen.",
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     FitMode.entries.forEach { f ->
                         ImmichChip(f.name, settings.fitMode == f) {
                             vm.update { it.copy(fitMode = f) }
@@ -159,7 +176,10 @@ fun SettingsScreen(
                 title = "Photo order",
                 subtitle = "Which photo plays first — by date the photo was taken.",
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     ImmichChip("Newest first", settings.sortOrder == SortOrder.NewestFirst) {
                         vm.update { it.copy(sortOrder = SortOrder.NewestFirst) }
                     }
@@ -254,12 +274,7 @@ private fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClic
                 RoundedCornerShape(22.dp),
             )
             .onFocusChanged { focused = it.isFocused }
-            .focusable()
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyUp && (it.key == Key.DirectionCenter || it.key == Key.Enter)) {
-                    onClick(); true
-                } else false
-            }
+            .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
