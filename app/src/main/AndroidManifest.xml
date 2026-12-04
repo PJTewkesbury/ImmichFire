@@ -8,9 +8,10 @@
     <!-- Required so JmDNS can receive multicast DNS (mDNS) packets for LAN discovery. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
+    <!-- Declared but not required, so phones (which lack leanback) can also install. -->
     <uses-feature
         android:name="android.software.leanback"
-        android:required="true" />
+        android:required="false" />
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
@@ -36,7 +37,10 @@
             android:theme="@style/Theme.ImmichFire.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
+                <!-- LEANBACK_LAUNCHER surfaces the app on FireTV/Android TV home;
+                     LAUNCHER surfaces it in the regular Android phone app drawer. -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
     </application>

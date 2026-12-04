@@ -1,6 +1,6 @@
 # ImmichFire
 
-Fire TV / Android TV slideshow client for an Immich server, driven entirely by the TV remote.
+Fire TV / Android TV slideshow client for an Immich server, driven entirely by the TV remote. The same APK also installs on regular Android phones and tablets — the app shows up in both the TV home (via `LEANBACK_LAUNCHER`) and the phone app drawer (via `LAUNCHER`), and `android.software.leanback` is declared but not required.
 
 ## Features
 
