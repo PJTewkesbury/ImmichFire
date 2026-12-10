@@ -14,6 +14,24 @@ val gitShortHash: String = providers.exec {
     isIgnoreExitValue = true
 }.standardOutput.asText.map { it.trim() }.orElse("unknown").get().ifBlank { "unknown" }
 
+// Release version comes from the git tag (vMAJOR.MINOR.PATCH, optionally with a -suffix).
+// Local/CI builds off a tag fall back to a dev marker so Gradle still configures.
+val tagRef: String = (System.getenv("GITHUB_REF_NAME") ?: providers.exec {
+    commandLine("git", "describe", "--tags", "--exact-match")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim() }.orElse("").get()).trim()
+
+val semverRegex = Regex("""^v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$""")
+val semverMatch = semverRegex.matchEntire(tagRef)
+
+val resolvedVersionName: String = semverMatch?.value?.removePrefix("v") ?: "0.1.0-dev"
+// Encode as MAJOR*10000 + MINOR*100 + PATCH so semver order matches numeric order.
+// Caps at 99.99.99 per field, which is more than enough for a Fire TV sideload app.
+val resolvedVersionCode: Int = semverMatch?.let {
+    val (major, minor, patch) = it.destructured
+    major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt()
+} ?: 1
+
 // UTC so builds from different timezones still produce a comparable string. Read once at
 // configuration time so the APK bakes in the actual build moment, not the run moment.
 val buildDate: String = SimpleDateFormat("yyyy-MM-dd").apply {
@@ -28,16 +46,39 @@ android {
         applicationId = "com.intec.immichfire"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
         buildConfigField("String", "GIT_COMMIT", "\"$gitShortHash\"")
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
+    }
+
+    val keystoreFile = System.getenv("SIGNING_KEYSTORE_PATH")?.let { file(it) }
+    val keystorePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
+    val keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+    val keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+    val hasSigningConfig = keystoreFile?.exists() == true &&
+        !keystorePassword.isNullOrBlank() &&
+        !keyAlias.isNullOrBlank() &&
+        !keyPassword.isNullOrBlank()
+
+    if (hasSigningConfig) {
+        signingConfigs {
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = keystorePassword
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasSigningConfig) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {
