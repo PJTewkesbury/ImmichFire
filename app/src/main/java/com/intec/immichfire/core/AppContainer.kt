@@ -8,6 +8,7 @@ import com.intec.immichfire.data.ImmichSettings
 import com.intec.immichfire.data.RetrofitImmichRepository
 import com.intec.immichfire.data.SettingsRepository
 import com.intec.immichfire.data.toCredentials
+import com.intec.immichfire.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -69,6 +70,19 @@ class AppContainer(appContext: Context) {
     }
 
     val immichRepository: ImmichRepository = RetrofitImmichRepository(okHttp, credentials)
+
+    /** Shared updater: reuses the app-wide OkHttp and keeps GitHub API usage polite. */
+    val updater: Updater = Updater(okHttp)
+
+    /** Timestamp of the last GitHub check in this process; the UI debounces against it. */
+    @Volatile var lastUpdateCheckAt: Long = 0L
+
+    /** Cached result of the last check, so Settings can offer "already up to date" instantly. */
+    @Volatile var lastUpdateCheckResult: Updater.CheckResult? = null
+
+    /** The last time the user dismissed the "update available" prompt; keeps it from reappearing
+     *  on every navigation while they're busy with the app. */
+    @Volatile var lastPromptDismissedAt: Long = 0L
 }
 
 /** Container accessor for any context. Safe to call from Activities, Composables, VMs. */

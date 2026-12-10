@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
@@ -56,6 +57,8 @@ import com.intec.immichfire.ui.theme.ImmichChip
 import com.intec.immichfire.ui.theme.ImmichColors
 import com.intec.immichfire.ui.theme.ImmichSectionCard
 import com.intec.immichfire.ui.theme.ImmichToggle
+import com.intec.immichfire.update.manualUpdateCheck
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -220,9 +223,13 @@ fun SettingsScreen(
                 title = "About",
                 subtitle = "App build information.",
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LabelValue("Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                     LabelValue("Commit", BuildConfig.GIT_COMMIT)
+                    val updateScope = rememberCoroutineScope()
+                    SecondaryButton("Check for updates") {
+                        updateScope.launch { manualUpdateCheck(context) }
+                    }
                 }
             }
 

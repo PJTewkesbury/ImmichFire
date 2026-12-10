@@ -13,6 +13,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.intec.immichfire.core.appContainer
+import com.intec.immichfire.update.UpdatePromptHost
 import com.intec.immichfire.ui.settings.SettingsScreen
 import com.intec.immichfire.ui.setup.SetupScreen
 import com.intec.immichfire.ui.slideshow.SlideshowScreen
@@ -93,5 +94,10 @@ fun ImmichFireApp() {
                 )
             }
         }
+
+        // Session-wide: polls GitHub once per cold start (debounced) and shows the install
+        // prompt on top of whatever screen is current. Lives outside the NavHost so a dismiss
+        // on one route does not hide the dialog from another.
+        UpdatePromptHost()
     }
 }

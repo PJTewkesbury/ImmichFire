@@ -60,6 +60,16 @@ object Constants {
         }
     }
 
+    object Update {
+        /** GitHub Releases API endpoint the in-app updater polls. */
+        const val LATEST_RELEASE_URL: String =
+            "https://api.github.com/repos/PJTewkesbury/ImmichFire/releases/latest"
+        /** Minimum gap between two automatic update checks. Keeps API usage polite. */
+        const val CHECK_INTERVAL_MS: Long = 6L * 60 * 60 * 1000
+        /** How long the user has to dismiss a prompt before we'll offer it again this session. */
+        const val PROMPT_DEBOUNCE_MS: Long = 10L * 60 * 1000
+    }
+
     object Slideshow {
         /** The intervals offered in both the Settings chips and the slideshow overlay. */
         val INTERVAL_MS_CHOICES: List<Long> = listOf(3_000L, 5_000L, 10_000L, 30_000L, 60_000L, 300_000L)
